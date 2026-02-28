@@ -128,6 +128,9 @@ jobs:
     name: Install Script Smoke Test
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check repo shell installer
+        run: bash -n scripts/install.sh
       - name: Fetch and syntax-check shell installer
         run: |
           curl -fsSL https://openfang.sh/install -o /tmp/install.sh

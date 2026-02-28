@@ -13,11 +13,53 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # ── Create GitHub Release first (avoids race condition between desktop/cli) ──
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Release
+        id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "OpenFang ${{ github.ref_name }}"
+          body: |
+            ## What's New
+
+            See the [CHANGELOG](https://github.com/RightNow-AI/openfang/blob/main/CHANGELOG.md) for full details.
+
+            ## Installation
+
+            **Desktop App** — Download the installer for your platform below.
+
+            **CLI (Linux/macOS)**:
+            ```bash
+            curl -fsSL https://openfang.sh | sh
+            ```
+
+            **Docker**:
+            ```bash
+            docker pull ghcr.io/rightnow-ai/openfang:latest
+            ```
+
+            **Coming from OpenClaw?**
+            ```bash
+            openfang migrate --from openclaw
+            ```
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   # ── Tauri Desktop App (Windows + macOS + Linux) ───────────────────────────
   # Produces: .msi, .exe (Windows) | .dmg, .app (macOS) | .AppImage, .deb (Linux)
   # Also generates and uploads latest.json (the auto-updater manifest)
   desktop:
     name: Desktop / ${{ matrix.platform.name }}
+    needs: [create-release]
     strategy:
       fail-fast: false
       matrix:
@@ -103,33 +145,7 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.MAC_NOTARIZE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.MAC_NOTARIZE_TEAM_ID }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "OpenFang ${{ github.ref_name }}"
-          releaseBody: |
-            ## What's New
-
-            See the [CHANGELOG](https://github.com/RightNow-AI/openfang/blob/main/CHANGELOG.md) for full details.
-
-            ## Installation
-
-            **Desktop App** — Download the installer for your platform below.
-
-            **CLI (Linux/macOS)**:
-            ```bash
-            curl -sSf https://openfang.sh | sh
-            ```
-
-            **Docker**:
-            ```bash
-            docker pull ghcr.io/rightnow-ai/openfang:latest
-            ```
-
-            **Coming from OpenClaw?**
-            ```bash
-            openfang migrate --from openclaw
-            ```
-          releaseDraft: false
-          prerelease: false
+          releaseId: ${{ needs.create-release.outputs.release_id }}
           includeUpdaterJson: true
           projectPath: crates/openfang-desktop
           args: ${{ matrix.platform.args }}
@@ -137,6 +153,7 @@ jobs:
   # ── CLI Binary (5 platforms) ──────────────────────────────────────────────
   cli:
     name: CLI / ${{ matrix.target }}
+    needs: [create-release]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -196,9 +213,7 @@ jobs:
           $hash = (Get-FileHash "openfang-${{ matrix.target }}.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  openfang-${{ matrix.target }}.zip" | Out-File -Encoding ASCII "openfang-${{ matrix.target }}.zip.sha256"
       - name: Upload to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: openfang-${{ matrix.target }}.*
+        run: gh release upload "${{ github.ref_name }}" openfang-${{ matrix.target }}.* --clobber
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

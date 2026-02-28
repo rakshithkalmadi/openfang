@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # OpenFang installer — works on Linux, macOS, WSL
-# Usage: curl -sSf https://openfang.sh | sh
+# Usage: curl -fsSL https://openfang.sh | sh
 #
 # Environment variables:
 #   OPENFANG_INSTALL_DIR  — custom install directory (default: ~/.openfang/bin)
@@ -76,7 +76,7 @@ install() {
     cleanup() { rm -rf "$TMPDIR"; }
     trap cleanup EXIT
 
-    if ! curl -fsSL "$URL" -o "$ARCHIVE" 2>/dev/null; then
+    if ! curl -fsSL --retry 3 --retry-delay 5 "$URL" -o "$ARCHIVE" 2>/dev/null; then
         echo "  Download failed. The release may not exist for your platform."
         echo "  Install from source instead:"
         echo "    cargo install --git https://github.com/$REPO openfang-cli"
